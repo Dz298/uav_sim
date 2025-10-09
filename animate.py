@@ -4,7 +4,7 @@ from matplotlib import pyplot as plt
 
 from matplotlib import animation
 
-from pyplot3d.uav import Uav
+from pyplot3d.uav import Uav, OctocopterUav
 from pyplot3d.utils import ypr_to_R
 import pandas as pd
 
@@ -18,6 +18,15 @@ def animate_quadcopter_history(times, x, R,arm_length=0.3,tilt_angle=0.0):
 
     space_lim = (0, 2)
     uav_plot = Uav(ax, arm_length,tilt_angle=tilt_angle) # TODO: change hardcode
+
+def animate_octocopter_history(times, x, R,arm_length=0.3,tilt_angle=0.0):
+    plt.style.use('ggplot')
+
+    fig = plt.figure()
+    ax = fig.add_subplot(111, projection='3d')
+
+    space_lim = (0, 2)
+    uav_plot = OctocopterUav(ax, arm_length,tilt_angle=tilt_angle)
     def update_plot(i):
         
         # ax.cla()
@@ -36,7 +45,7 @@ def animate_quadcopter_history(times, x, R,arm_length=0.3,tilt_angle=0.0):
         ax.set_zlabel("Z")
         ax.set_box_aspect([1, 1, 1])
         # ax.invert_zaxis()
-        ax.set_title("Quadcopter Animation (Time: {0:.3f} s)".format(times[i]))
+        ax.set_title("Octocopter Animation (Time: {0:.3f} s)".format(times[i]))
     
     # animate @ 1/desired_interval hz, with data from every step_size * dt
     animate_interval = 50
@@ -45,7 +54,7 @@ def animate_quadcopter_history(times, x, R,arm_length=0.3,tilt_angle=0.0):
     ind = [i * step_size for i in range(steps // step_size)]
     ani = animation.FuncAnimation(fig, update_plot,frames=ind,interval=animate_interval);
     # Define the filename for the GIF
-    output_gif_filename = "data/quad_sim_animation.gif"
+    output_gif_filename = "data/octocopter_sim_animation.gif"
     # Save the animation as a GIF
     ani.save(output_gif_filename, writer='pillow')
     # Display the animation

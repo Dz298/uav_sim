@@ -3,18 +3,21 @@ from __future__ import division, print_function
 from py3dmath import Vec3, Rotation  # get from https://github.com/muellerlab/py3dmath
 import numpy as np
 
-class QuadcopterAttitudeControllerNested:
+class BaseAttitudeController:
+    """
+    Base class for UAV attitude controllers. Provides common functionality for different UAV configurations.
+    """
     def __init__(self, timeConstantAngleRollPitch, timeConstantAngleYaw, timeConstantRateRollPitch, timeConstantRateYaw):
-        #A simple, nested controller.
         self._timeConstAngle_RP = timeConstantAngleRollPitch
         self._timeConstAngle_Y  = timeConstantAngleYaw
         self._timeConstRate_RP = timeConstantRateRollPitch
         self._timeConstRate_Y  = timeConstantRateYaw
         return
 
-        
-
     def get_angular_acceleration(self, desNormThrust, curAtt, curAngVel):
+        """
+        Compute desired angular acceleration based on desired thrust and current state.
+        """
         #Step 1: compute desired rates:
         # 1.1: construct a desired attitude, that matches the desired thrust direction
         desThrustDir = desNormThrust / desNormThrust.norm2()
@@ -47,6 +50,9 @@ class QuadcopterAttitudeControllerNested:
         return desAngAcc
     
     def get_angular_velocity(self, desNormThrust, curAtt, curAngVel):
+        """
+        Compute desired angular velocity based on desired thrust and current state.
+        """
         #Step 1: compute desired rates:
         # 1.1: construct a desired attitude, that matches the desired thrust direction
         desThrustDir = desNormThrust / desNormThrust.norm2()
@@ -69,7 +75,16 @@ class QuadcopterAttitudeControllerNested:
         desAngVel.y = desRotVec.y/self._timeConstAngle_RP
         desAngVel.z = desRotVec.z/self._timeConstAngle_Y
 
-        
         return desAngVel
-        
-        
+
+class QuadcopterAttitudeControllerNested(BaseAttitudeController):
+    def __init__(self, timeConstantAngleRollPitch, timeConstantAngleYaw, timeConstantRateRollPitch, timeConstantRateYaw):
+        #A simple, nested controller.
+        super().__init__(timeConstantAngleRollPitch, timeConstantAngleYaw, timeConstantRateRollPitch, timeConstantRateYaw)
+        return
+
+class OctocopterAttitudeControllerNested(BaseAttitudeController):
+    def __init__(self, timeConstantAngleRollPitch, timeConstantAngleYaw, timeConstantRateRollPitch, timeConstantRateYaw):
+        #A simple, nested controller for octocopter.
+        super().__init__(timeConstantAngleRollPitch, timeConstantAngleYaw, timeConstantRateRollPitch, timeConstantRateYaw)
+        return
