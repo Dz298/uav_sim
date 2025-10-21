@@ -66,3 +66,4 @@ data/*.png
 # Temporary files
 *.tmp
 *.temp
+.cursor/

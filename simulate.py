@@ -256,4 +256,4 @@ for i in range(steps):
     R[:, :, i] = ypr_to_R(ypr, degrees=False)
 
 
-animate_quadcopter_history(times, x, R, arm_length=0.4, tilt_angle=TILT_ANGLE)
+# animate_quadcopter_history(times, x, R, arm_length=0.4, tilt_angle=TILT_ANGLE)
