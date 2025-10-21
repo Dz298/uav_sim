@@ -19,15 +19,23 @@ class AdapLowLevelControl:
         self.state_vars = ['ori1', 'ori2', 'ori3', 'ori4', 'ori5', 'ori6', 'ori7', 'ori8', 'ori9', 'wx', 'wy', 'wz', 'prop_acc', 'cmd_wx', 'cmd_wy', 'cmd_wz', 'cmd_prop_acc']
         self.action_vars = ['act1', 'act2', 'act3', 'act4']
         
-        history_len = 400
-        act_size = len(self.action_vars)
-        state_obs_size = len(self.state_vars)
+        # Updated sizing parameters
+        latent_size = 7
+        state_size = 17
+        act_size = 4
+        env_size = 18
+        sys_id_size = 18
+        short_history_len = 100
+        
+        # Legacy compatibility
+        history_len = short_history_len
+        state_obs_size = state_size
         
         self.cur_obs = np.zeros((state_obs_size,))
         self.last_act = np.zeros((act_size,))
         
         
-        self.model.set_const_sizes(state_obs_size,act_size,history_len)
+        self.model.set_new_sizes(latent_size, state_size, act_size, env_size, sys_id_size, short_history_len)
         
         self.obs_history = deque([np.zeros(state_obs_size)]*history_len)
 
