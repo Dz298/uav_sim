@@ -31,7 +31,7 @@ class ResidualControl:
                  omega_sqr_to_drag_torque=np.diag([0, 0, 0.00014]),
                  disturbance_torque_std=0e-3,
                  dt=0.002,
-                 prediction_horizon=5,
+                 prediction_horizon=1,
                  residual_gain=1.0):
         """
         Initialize the residual control system.

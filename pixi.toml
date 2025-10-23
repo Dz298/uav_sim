@@ -16,6 +16,9 @@ onnx = ">=1.12.0"
 onnxruntime = ">=1.12.0"
 pillow = ">=9.0.0"
 seaborn = ">=0.11.0"
+pytorch = ">=2.0.0"
+torchvision = ">=0.15.0"
+torchaudio = ">=2.0.0"
 
 [tasks]
 simulate = "python simulate.py"

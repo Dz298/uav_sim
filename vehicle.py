@@ -37,8 +37,15 @@ class Vehicle:
             
             totalForce_b  += mot._thrust
             totalTorque_b += mot._torque
-        
-        totalTorque_b += (- self._omega.norm2()*self._omegaSqrToDragTorque*self._omega)
+        # Convert omegaSqrToDragTorque to Vec3 for proper multiplication
+        drag_coeff = Vec3(self._omegaSqrToDragTorque[0,0], self._omegaSqrToDragTorque[1,1], self._omegaSqrToDragTorque[2,2])
+        # Use element-wise multiplication to avoid py3dmath issues
+        drag_torque = Vec3(
+            - self._omega.norm2() * drag_coeff.x * self._omega.x,
+            - self._omega.norm2() * drag_coeff.y * self._omega.y,
+            - self._omega.norm2() * drag_coeff.z * self._omega.z
+        )
+        totalTorque_b += drag_torque
         
         #add noise:
         totalTorque_b += Vec3(np.random.normal(), np.random.normal(), np.random.normal())*self._disturbanceTorqueStdDev

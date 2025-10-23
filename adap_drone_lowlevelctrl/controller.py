@@ -93,3 +93,49 @@ class AdapLowLevelControl:
         spd_cmd[1] = temp
         
         return spd_cmd
+    
+    def extract_latent_state(self, veh_state):
+        """
+        Extract latent state representation from quadrotor state using the encoder.
+        
+        Args:
+            veh_state: QuadState object containing current vehicle state
+            
+        Returns:
+            latent_state: Latent representation as numpy array
+        """
+        # Convert vehicle state to observation format
+        cur_obs = self.convert_vehState(veh_state)
+        
+        # Use the model to extract latent state
+        norm_act, raw_act = self.model.run(cur_obs,
+            self.last_act, 
+            np.asarray(self.obs_history, dtype=np.float32).flatten(),
+            np.asarray(self.act_history, dtype=np.float32).flatten())
+        
+        # The latent state is extracted inside the model.run() method
+        # We need to access it from the encoder session
+        from .utils import ModelType
+        
+        # Normalize current observation
+        norm_cur_obs = self.model.normalize_obs(
+            np.concatenate((cur_obs, self.last_act)), 
+            model_type=ModelType.BASE_MODEL
+        )
+        
+        # Normalize history
+        norm_history = self.model.normalize_obs(
+            np.concatenate((
+                np.asarray(self.obs_history, dtype=np.float32).flatten(),
+                np.asarray(self.act_history, dtype=np.float32).flatten()
+            )), 
+            model_type=ModelType.ADAP_MODULE
+        )
+        
+        # Use encoder to get latent representation
+        latent = self.model.encoder_session.run(
+            None, {self.model.encoder_input_name: norm_history}
+        )
+        
+        # Return the latent state as numpy array
+        return np.asarray(latent).flatten()

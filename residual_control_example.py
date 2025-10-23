@@ -220,8 +220,8 @@ def run_residual_control_simulation():
         omega_sqr_to_drag_torque=omegaSqrToDragTorque,
         disturbance_torque_std=stdDevTorqueDisturbance,
         dt=dt,
-        prediction_horizon=5,  # Steps to predict ahead
-        residual_gain=1.0  # Full compensation
+        prediction_horizon=1,  # Steps to predict ahead
+        residual_gain=50.0  # Full compensation
     )
     
     # Initialize quadrotor state
