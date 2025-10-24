@@ -207,7 +207,7 @@ def run_flow_matching_residual_simulation():
     # Initialize flow matching residual control system
     residual_controller = FlowMatchingResidualControl(
         model_path='/home/dingqi/Code/uav_sim/adap_drone_lowlevelctrl/best_so_far/1020/cfm_final_model.pth',
-        residual_gain=10.0,
+        residual_gain=50.0,
         uncertainty_threshold=0.5,
         num_samples=5,  # Reduced for faster execution
         prediction_horizon=1

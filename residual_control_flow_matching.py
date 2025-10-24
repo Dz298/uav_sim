@@ -304,21 +304,21 @@ class FlowMatchingResidualControl:
         # Update thrust and torque coefficients
         if 'thrust_ratio' in param_dict and 'kappa' in param_dict:
             # Assuming kappa is the thrust coefficient
-            self.mot_speed_sqr_to_thrust = param_dict['kappa']
+            self.mot_speed_sqr_to_thrust = param_dict['thrust_ratio']
             self.mot_speed_sqr_to_torque = param_dict['thrust_ratio'] * param_dict['kappa']
         
         self.mot_max_speed = param_dict['maxMotorSpd']
             
         # Update motor mixing with new parameters
         self._init_motor_mixing()
-        print(f"=========================================")
-        print(f"update vehicle parameters")
-        print(f"self.mass: {self.mass}")
-        print(f"self.inertia_matrix: {self.inertia_matrix}")
-        print(f"self.arm_length: {self.arm_length}")
-        print(f"self.mot_speed_sqr_to_thrust: {self.mot_speed_sqr_to_thrust}, self.mot_speed_sqr_to_torque: {self.mot_speed_sqr_to_torque}")
-        print(f"self.mot_max_speed: {self.mot_max_speed}")
-        print(f"=========================================")
+        # print(f"=========================================")
+        # print(f"update vehicle parameters")
+        # print(f"self.mass: {self.mass}")
+        # print(f"self.inertia_matrix: {self.inertia_matrix}")
+        # print(f"self.arm_length: {self.arm_length}")
+        # print(f"self.mot_speed_sqr_to_thrust: {self.mot_speed_sqr_to_thrust}, self.mot_speed_sqr_to_torque: {self.mot_speed_sqr_to_torque}")
+        # print(f"self.mot_max_speed: {self.mot_max_speed}")
+        # print(f"=========================================")
         
     def _extract_latent_state(self, quad_state):
         """Extract latent state representation using the adaptive controller's encoder."""
@@ -437,6 +437,7 @@ class FlowMatchingResidualControl:
         total_acc = pos_acc + vel_acc
         
         desired_forces[0] = self.mass * (total_acc + 9.81)
+        # desired_forces[0] = np.random.randn() * (total_acc + 9.81)
         
         # Attitude compensation (affects torques)
         roll_acc = np.dot(self.kp_att[:2], att_error[:2])
@@ -446,11 +447,13 @@ class FlowMatchingResidualControl:
         desired_forces[1] = float(self.inertia_matrix[0, 0]) * roll_acc
         desired_forces[2] = float(self.inertia_matrix[1, 1]) * pitch_acc
         desired_forces[3] = float(self.inertia_matrix[2, 2]) * yaw_acc
+        # desired_forces[1] = np.random.randn() * float(0.1) * roll_acc
+        # desired_forces[2] = np.random.randn() * float(0.1) * pitch_acc
+        # desired_forces[3] = np.random.randn() * float(0.1) * yaw_acc
         
         # Convert desired forces to motor commands using motor mixing
         residual_commands = self.motor_mixing_inv @ desired_forces
         # TODO try normalized residual commands
-        print(f"residual raw commands: {residual_commands}")
         # Apply uncertainty weighting and residual gain
         residual_commands *= uncertainty_weight * self.residual_gain
     
@@ -458,11 +461,6 @@ class FlowMatchingResidualControl:
         max_residual = 50.0  # rad/s
         # residual_commands = np.clip(residual_commands, -max_residual, max_residual)
 
-        print(f"residual forces: {desired_forces}")
-        print(f"resdidual scaled commands: {residual_commands}")
-        print(f"max motor speed from prediction: {self.mot_max_speed}")
-        print(f"normalized residual commands: {residual_commands / self.mot_max_speed}")
-        
         return residual_commands, uncertainty_weight
         
     def _compute_uncertainty_weight(self, uncertainty):
