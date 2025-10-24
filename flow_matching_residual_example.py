@@ -23,6 +23,8 @@ from animate import animate_quadcopter_history
 from residual_control_flow_matching import FlowMatchingResidualControl
 import pandas as pd
 
+from diffusys.utils import SYS_PARAMS
+
 np.random.seed(0)
 
 #==============================================================================
@@ -137,6 +139,12 @@ def run_nn_only_simulation():
     """
     print("Running neural network only simulation...")
     
+    # Mass change event parameters
+    mass_change_time = 2.0  # Time when mass change occurs (seconds)
+    mass_change_factor = 1.5  # Factor to multiply mass by (1.5 = 50% increase)
+    mass_changed = False
+    original_mass = mass
+  
     # Initialize quadrotor state
     cur_state = QuadState()
     cur_state.pos = np.array([0, 0, 0], dtype=np.float32)
@@ -157,12 +165,25 @@ def run_nn_only_simulation():
     angVelHistory = np.zeros([numSteps, 3])
     attHistory = np.zeros([numSteps, 3])
     motForcesHistory = np.zeros([numSteps, quadrocopter.get_num_motors()])
+    actualMassHistory = np.zeros([numSteps, 1])  # Store actual mass over time
     inputHistory = np.zeros([numSteps, quadrocopter.get_num_motors()])
     times = np.zeros([numSteps, 1])
     
     # Run simulation
     for index in range(numSteps):
         t = index * dt
+
+        # Mass change event
+        if t >= mass_change_time and not mass_changed:
+            # Apply mass change to the vehicle
+            new_mass = original_mass * mass_change_factor
+            quadrocopter._mass = new_mass
+            mass_changed = True
+            print(f"*** MASS CHANGE EVENT at t={t:.2f}s: Mass changed from {original_mass:.3f} kg to {new_mass:.3f} kg ({mass_change_factor:.1f}x increase) ***")
+        
+        # Store current actual mass
+        actualMassHistory[index, 0] = quadrocopter._mass
+        
         
         accDes = posControl.get_acceleration_command(desPos, quadrocopter._pos, quadrocopter._vel)
         if disablePositionControl:
@@ -213,6 +234,12 @@ def run_flow_matching_residual_simulation():
         prediction_horizon=1
     )
     
+    # Mass change event parameters
+    mass_change_time = 2.0  # Time when mass change occurs (seconds)
+    mass_change_factor = 1.5  # Factor to multiply mass by (1.5 = 50% increase)
+    mass_changed = False
+    original_mass = mass
+    
     # Initialize quadrotor state
     cur_state = QuadState()
     cur_state.pos = np.array([0, 0, 0], dtype=np.float32)
@@ -238,6 +265,7 @@ def run_flow_matching_residual_simulation():
     predictedParamsHistory = np.zeros([numSteps, 18])  # Store predicted parameters
     uncertaintyHistory = np.zeros([numSteps, 18])  # Store uncertainty estimates
     uncertaintyWeightHistory = np.zeros([numSteps, 1])  # Store uncertainty weights
+    actualMassHistory = np.zeros([numSteps, 1])  # Store actual mass over time
     times = np.zeros([numSteps, 1])
     
     print("Running flow matching residual control simulation...")
@@ -245,6 +273,17 @@ def run_flow_matching_residual_simulation():
     # Run simulation
     for index in range(numSteps):
         t = index * dt
+        
+        # Mass change event
+        if t >= mass_change_time and not mass_changed:
+            # Apply mass change to the vehicle
+            new_mass = original_mass * mass_change_factor
+            quadrocopter._mass = new_mass
+            mass_changed = True
+            print(f"*** MASS CHANGE EVENT at t={t:.2f}s: Mass changed from {original_mass:.3f} kg to {new_mass:.3f} kg ({mass_change_factor:.1f}x increase) ***")
+        
+        # Store current actual mass
+        actualMassHistory[index, 0] = quadrocopter._mass
         
         accDes = posControl.get_acceleration_command(desPos, quadrocopter._pos, quadrocopter._vel)
         if disablePositionControl:
@@ -309,12 +348,12 @@ def run_flow_matching_residual_simulation():
     
     print("Flow matching residual control simulation completed!")
     
-    return times, posHistory, velHistory, attHistory, angVelHistory, inputHistory, residualHistory, predictedParamsHistory, uncertaintyHistory, uncertaintyWeightHistory
+    return times, posHistory, velHistory, attHistory, angVelHistory, inputHistory, residualHistory, predictedParamsHistory, uncertaintyHistory, uncertaintyWeightHistory, actualMassHistory
 
 
 def plot_comparison_results(nn_times, nn_posHistory, nn_velHistory, nn_attHistory, nn_angVelHistory, nn_inputHistory,
                            fm_times, fm_posHistory, fm_velHistory, fm_attHistory, fm_angVelHistory, fm_inputHistory, 
-                           fm_residualHistory, fm_predictedParamsHistory, fm_uncertaintyHistory, fm_uncertaintyWeightHistory, desPos):
+                           fm_residualHistory, fm_predictedParamsHistory, fm_uncertaintyHistory, fm_uncertaintyWeightHistory, fm_actualMassHistory, desPos):
     """Plot comparison between neural network only and flow matching residual control."""
     
     fig, axes = plt.subplots(7, 2, figsize=(18, 16), sharex=True)
@@ -461,6 +500,140 @@ def plot_comparison_results(nn_times, nn_posHistory, nn_velHistory, nn_attHistor
     print(f"  Average predicted mass: {np.mean(fm_predictedParamsHistory[:, 0]):.4f} kg (true: {mass:.4f})")
     print(f"  Average predicted arm length: {np.mean(fm_predictedParamsHistory[:, 1]):.4f} m (true: {armLength:.4f})")
     print(f"  Average uncertainty: {np.mean(np.mean(fm_uncertaintyHistory, axis=1)):.4f}")
+    
+    # Comprehensive parameter analysis
+    print(f"\n" + "="*80)
+    print(f"COMPREHENSIVE PARAMETER ANALYSIS - ALL 18 SYSTEM PARAMETERS")
+    print(f"="*80)
+    
+    # Parameter names for the 18 system parameters
+    param_names = SYS_PARAMS
+    
+    # True parameter values (for reference)
+    true_values = [
+        mass, armLength, Ixx, Iyy, Izz,
+        0, 0, 0, motSpeedSqrToTorque / motSpeedSqrToThrust, motSpeedSqrToThrust, 
+        omegaSqrToDragTorque[0,0], omegaSqrToDragTorque[1,1], omegaSqrToDragTorque[2,2], 
+        motMaxSpeed,
+        1.0, 1.0, 1.0, 1.0,
+    ]
+    
+    # Calculate overall statistics
+    overall_avg = np.mean(fm_predictedParamsHistory, axis=0)
+    overall_std = np.std(fm_predictedParamsHistory, axis=0)
+    
+    print(f"\nOverall Parameter Statistics (entire simulation):")
+    print(f"{'Parameter':<20} {'True Value':<12} {'Predicted Avg':<12} {'Std Dev':<12} {'Error':<12} {'Error %':<10}")
+    print(f"{'-'*20} {'-'*12} {'-'*12} {'-'*12} {'-'*12} {'-'*10}")
+    
+    for i, name in enumerate(param_names):
+        true_val = true_values[i]
+        pred_avg = overall_avg[i]
+        pred_std = overall_std[i]
+        error = pred_avg - true_val
+        error_pct = (error / true_val * 100) if true_val != 0 else 0
+        
+        print(f"{name:<20} {true_val:<12.6f} {pred_avg:<12.6f} {pred_std:<12.6f} {error:<12.6f} {error_pct:<10.2f}%")
+    
+    # Mass change event analysis (before vs after mass change)
+    mass_change_index = int(2.0 / dt)  # Index when mass change occurs
+    if mass_change_index < len(fm_predictedParamsHistory):
+        before_change_avg = np.mean(fm_predictedParamsHistory[:mass_change_index, :], axis=0)
+        after_change_avg = np.mean(fm_predictedParamsHistory[mass_change_index:, :], axis=0)
+        
+        print(f"\nMass Change Event Analysis (before vs after t=2.0s):")
+        print(f"{'Parameter':<20} {'Before Event':<12} {'After Event':<12} {'Change':<12} {'Change %':<10}")
+        print(f"{'-'*20} {'-'*12} {'-'*12} {'-'*12} {'-'*10}")
+        
+        changes = []
+
+        for i, name in enumerate(param_names):
+            before_val = before_change_avg[i]
+            after_val = after_change_avg[i]
+            change = after_val - before_val
+            change_pct = (change / before_val * 100) if before_val != 0 else 0
+            changes.append((i, name, before_val, after_val, change, change_pct))
+            
+            print(f"{name:<20} {before_val:<12.6f} {after_val:<12.6f} {change:<12.6f} {change_pct:<10.2f}%")
+        
+        # Mass-specific analysis
+        print(f"\nMass Change Event Details:")
+        print(f"  Mass change occurred at t=2.0s")
+        print(f"  Actual mass before: {np.mean(fm_actualMassHistory[:mass_change_index, 0]):.4f} kg")
+        print(f"  Actual mass after: {np.mean(fm_actualMassHistory[mass_change_index:, 0]):.4f} kg")
+        print(f"  Predicted mass before: {before_change_avg[0]:.4f} kg")
+        print(f"  Predicted mass after: {after_change_avg[0]:.4f} kg")
+        print(f"  Mass prediction change: {changes[0][4]:.4f} kg ({changes[0][5]:.2f}%)")
+        
+        # Calculate adaptation time (when predicted mass gets close to actual)
+        post_change_pred = fm_predictedParamsHistory[mass_change_index:, 0]
+        post_change_actual = fm_actualMassHistory[mass_change_index:, 0]
+        mass_error = np.abs(post_change_pred - post_change_actual)
+        adaptation_threshold = 0.1  # 0.1 kg tolerance
+        adapted_indices = np.where(mass_error < adaptation_threshold)[0]
+        if len(adapted_indices) > 0:
+            adaptation_time = 2.0 + adapted_indices[0] * dt
+            print(f"  Adaptation time: {adaptation_time:.2f}s (mass error < {adaptation_threshold} kg)")
+        else:
+            print(f"  Adaptation: Not achieved within simulation time")
+    else:
+        print(f"\nMass Change Event Analysis: Not enough data points for analysis")
+        changes = []
+    
+    # Find the most significant changes
+    changes_by_abs_change = sorted(changes, key=lambda x: abs(x[4]), reverse=True)
+    changes_by_pct_change = sorted(changes, key=lambda x: abs(x[5]), reverse=True)
+    
+    print(f"\n" + "="*60)
+    print(f"MOST SIGNIFICANT CHANGES")
+    print(f"="*60)
+    
+    print(f"\nTop 5 Changes by Absolute Value:")
+    for i, (param_idx, name, first, second, change, change_pct) in enumerate(changes_by_abs_change[:5]):
+        print(f"  {i+1}. {name}: {change:.6f} ({change_pct:.2f}%)")
+    
+    print(f"\nTop 5 Changes by Percentage:")
+    for i, (param_idx, name, first, second, change, change_pct) in enumerate(changes_by_pct_change[:5]):
+        print(f"  {i+1}. {name}: {change_pct:.2f}% ({change:.6f})")
+    
+    # Parameter stability analysis
+    print(f"\n" + "="*60)
+    print(f"PARAMETER STABILITY ANALYSIS")
+    print(f"="*60)
+    
+    # Calculate coefficient of variation (std/mean) for each parameter
+    cv_values = []
+    for i, name in enumerate(param_names):
+        if overall_avg[i] != 0:
+            cv = overall_std[i] / abs(overall_avg[i])
+            cv_values.append((i, name, cv))
+        else:
+            cv_values.append((i, name, float('inf')))
+    
+    # Sort by coefficient of variation (most variable first)
+    cv_values.sort(key=lambda x: x[2], reverse=True)
+    
+    print(f"\nParameter Variability (Coefficient of Variation = std/mean):")
+    print(f"{'Parameter':<20} {'Coeff of Variation':<20} {'Interpretation':<20}")
+    print(f"{'-'*20} {'-'*20} {'-'*20}")
+    
+    for i, (param_idx, name, cv) in enumerate(cv_values):
+        if cv == float('inf'):
+            interpretation = "Infinite (mean=0)"
+        elif cv < 0.1:
+            interpretation = "Very Stable"
+        elif cv < 0.3:
+            interpretation = "Stable"
+        elif cv < 0.5:
+            interpretation = "Moderate"
+        elif cv < 1.0:
+            interpretation = "Variable"
+        else:
+            interpretation = "Very Variable"
+        
+        print(f"{name:<20} {cv:<20.4f} {interpretation:<20}")
+    
+    print(f"\n" + "="*80)
 
 
 if __name__ == "__main__":
@@ -486,7 +659,7 @@ if __name__ == "__main__":
     
     # Run flow matching residual control simulation
     print("\n2. Running Flow Matching Residual Control Simulation...")
-    fm_times, fm_posHistory, fm_velHistory, fm_attHistory, fm_angVelHistory, fm_inputHistory, fm_residualHistory, fm_predictedParamsHistory, fm_uncertaintyHistory, fm_uncertaintyWeightHistory = run_flow_matching_residual_simulation()
+    fm_times, fm_posHistory, fm_velHistory, fm_attHistory, fm_angVelHistory, fm_inputHistory, fm_residualHistory, fm_predictedParamsHistory, fm_uncertaintyHistory, fm_uncertaintyWeightHistory, fm_actualMassHistory = run_flow_matching_residual_simulation()
     
     # Plot comparison results
     print("\n3. Generating Comparison Plots...")
@@ -494,7 +667,7 @@ if __name__ == "__main__":
     plot_comparison_results(
         nn_times, nn_posHistory, nn_velHistory, nn_attHistory, nn_angVelHistory, nn_inputHistory,
         fm_times, fm_posHistory, fm_velHistory, fm_attHistory, fm_angVelHistory, fm_inputHistory, 
-        fm_residualHistory, fm_predictedParamsHistory, fm_uncertaintyHistory, fm_uncertaintyWeightHistory, desPos
+        fm_residualHistory, fm_predictedParamsHistory, fm_uncertaintyHistory, fm_uncertaintyWeightHistory, fm_actualMassHistory, desPos
     )
     
     print("\n" + "=" * 60)
